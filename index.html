@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>CloseAI</title>
+
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#00ffaa">
+
+<style>
+body{
+  margin:0;
+  background:black;
+  color:white;
+  font-family:Arial, sans-serif;
+  text-align:center;
+}
+#face{
+  font-size:90px;
+  margin-top:20vh;
+  transition:0.3s;
+}
+#status{
+  color:#00ffaa;
+  margin-top:10px;
+}
+video{
+  margin-top:20px;
+  border:2px solid #00ffaa;
+  border-radius:10px;
+}
+button{
+  margin-top:15px;
+  padding:10px 20px;
+  background:#00ffaa;
+  border:none;
+  border-radius:8px;
+  font-size:16px;
+}
+#logo{
+  position:fixed;
+  bottom:10px;
+  right:10px;
+  font-size:13px;
+  color:#666;
+}
+</style>
+</head>
+
+<body>
+
+<div id="face">🙂</div>
+<div id="status">Say “Close AI”</div>
+
+<video id="cam" width="240" height="180" autoplay playsinline></video>
+<canvas id="cv" width="240" height="180" style="display:none;"></canvas>
+
+<br>
+<button onclick="connectBT()">Connect Bluetooth</button>
+
+<div id="logo">CloseAI • Made by Lohit</div>
+
+<script>
+/* ===== CORE ===== */
+const face = document.getElementById("face");
+const status = document.getElementById("status");
+
+/* ===== SPEAK ===== */
+function speak(text){
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  speechSynthesis.speak(u);
+}
+
+/* ===== VOICE AI ===== */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const rec = new SR();
+rec.lang="en-US";
+rec.continuous=true;
+rec.interimResults=false;
+
+rec.onresult=e=>{
+  const text=e.results[e.results.length-1][0].transcript.toLowerCase();
+  status.innerText=text;
+  processAI(text);
+};
+rec.onend=()=>rec.start();
+rec.onerror=()=>setTimeout(()=>rec.start(),1000);
+rec.start();
+
+/* ===== AI LOGIC ===== */
+function processAI(t){
+  if(t.includes("close ai")){
+    face.innerText="😊";
+    speak("Yes, I am listening");
+    return;
+  }
+  if(t.includes("who made you")){
+    face.innerText="😊";
+    speak("I was made by Lohit");
+  }
+  else if(t.includes("forward")){
+    face.innerText="😐";
+    send("F");
+    speak("Moving forward");
+  }
+  else if(t.includes("back")){
+    face.innerText="😐";
+    send("B");
+    speak("Moving backward");
+  }
+  else if(t.includes("left")){
+    face.innerText="😮";
+    send("L");
+    speak("Turning left");
+  }
+  else if(t.includes("right")){
+    face.innerText="😮";
+    send("R");
+    speak("Turning right");
+  }
+  else if(t.includes("stop")){
+    face.innerText="😴";
+    send("S");
+    speak("Stopped");
+  }
+}
+
+/* ===== BLUETOOTH ===== */
+let port;
+async function connectBT(){
+  port = await navigator.serial.requestPort();
+  await port.open({baudRate:9600});
+  speak("Bluetooth connected");
+}
+async function send(c){
+  if(!port) return;
+  const w = port.writable.getWriter();
+  await w.write(new TextEncoder().encode(c));
+  w.releaseLock();
+}
+
+/* ===== CAMERA ===== */
+const video=document.getElementById("cam");
+const canvas=document.getElementById("cv");
+const ctx=canvas.getContext("2d");
+
+navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}})
+.then(s=>video.srcObject=s);
+
+/* ===== CAMERA NAVIGATION ===== */
+function cameraAI(){
+  if(video.readyState!==4) return;
+  ctx.drawImage(video,0,0,canvas.width,canvas.height);
+  const d=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+  let L=0,C=0,R=0;
+  for(let i=0;i<d.length;i+=4){
+    const x=(i/4)%canvas.width;
+    const b=d[i]+d[i+1]+d[i+2];
+    if(x<canvas.width/3) L+=b;
+    else if(x<canvas.width*2/3) C+=b;
+    else R+=b;
+  }
+  if(C>L && C>R){ send("F"); face.innerText="😐"; }
+  else if(L>R){ send("L"); face.innerText="😮"; }
+  else{ send("R"); face.innerText="😮"; }
+}
+setInterval(cameraAI,1200);
+
+/* ===== PWA ===== */
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("service-worker.js");
+}
+</script>
+</body>
+</html>
+
+
+
